@@ -224,6 +224,35 @@ async def test_renewed_session_is_stored_without_adding_password(hass):
         assert item.data["session"] == session(None, "t2")
 
 
+async def test_reconfigure_reuses_the_sign_in(hass):
+    _, (one, two) = fakes(result=location())
+    with one, two:
+        item = entry()
+        await start(hass, item)
+        r = await item.start_reconfigure_flow(hass)
+        assert r["step_id"] == "passcode"
+        flow = hass.config_entries.flow
+        r = await flow.async_configure(r["flow_id"], {"device": "0", "passcode": "1"})
+        assert r["data_schema"]({}) == {"accessories": ["A"]}
+        r = await flow.async_configure(r["flow_id"], {"accessories": ["A", "B"]})
+        assert r["reason"] == "reconfigure_successful"
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert [a["identifier"] for a in item.data["accessories"]] == ["A", "B"]
+    assert item.data["username"] == "me@example.com"
+    assert item.data["session"]["account"]["password"] == "pw"
+
+
+async def test_reconfigure_signs_in_when_it_must(hass):
+    fake, (one, two) = fakes(result=location())
+    with one, two:
+        item = entry(password=None)
+        await start(hass, item)
+        assert (await item.start_reconfigure_flow(hass))["step_id"] == "user"
+        hass.config_entries.async_update_entry(item, data={**item.data, "session": session()})
+        with patch.object(fake, "recovery_devices", side_effect=c.AuthError("invalid_auth", "x")):
+            assert (await item.start_reconfigure_flow(hass))["step_id"] == "user"
+
+
 async def test_phones_and_computers_start_unticked(hass):
     items = [accessory("A"), {**accessory("B"), "model": "iPhone18,2"},
              {**accessory("C"), "model": "MacBookPro18,1"}, {**accessory("D"), "model": None}]

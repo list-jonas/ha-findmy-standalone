@@ -10,7 +10,7 @@ Each tracker gets a `device_tracker` with GPS position, a "last seen" time and a
 2. Settings > Devices & services > Add integration > **Find My Standalone**.
 3. Sign in with your Apple ID, enter the verification code, then the screen passcode of one of your Apple devices.
 
-Trackers are polled every 30 minutes. Change it under Configure; the minimum is 15. Use Reconfigure after pairing a new tracker.
+Trackers are polled every 30 minutes. Change it under Configure; the minimum is 15. Use Reconfigure after pairing a new tracker; it asks for a device passcode, and for your password only if it was not stored.
 
 ## How it works
 

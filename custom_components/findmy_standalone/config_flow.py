@@ -76,6 +76,7 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
         self._client: AppleClient | None = None
         self._username = ""
         self._remember = True
+        self._stored = False  # Using the stored sign-in rather than a new one.
         self._devices: list[str] = []
         self._found: dict[str, dict[str, Any]] = {}
 
@@ -141,8 +142,16 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Add or remove trackers."""
-        return await self.async_step_user()
+        """Add or remove trackers, with the stored sign-in if it can open the keychain."""
+        entry = self._get_reconfigure_entry()
+        session = entry.data[CONF_SESSION]
+        self._remember = bool(session["account"]["password"])
+        if not self._remember:
+            return await self.async_step_user()
+        self._username = entry.data[CONF_USERNAME]
+        self._client = AppleClient(get_worker(self.hass), machine_path(self.hass), session)
+        self._stored = True
+        return await self.async_step_passcode()
 
     async def async_step_method(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Where to send the verification code."""
@@ -198,6 +207,9 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
             if not self._devices:
                 self._devices = await self.client.recovery_devices()
         except AppleError as err:
+            if self._stored and isinstance(err, AuthError):
+                self._stored = False
+                return await self.async_step_user()
             # Offer another try: starting over would cost another sign-in and code.
             return self._form("keychain", {}, {"base": "keychain_failed"}, str(err))
         if not self._devices:

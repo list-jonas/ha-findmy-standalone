@@ -352,7 +352,8 @@ class AppleClient:
         """Devices whose passcode can unlock the tracker keys."""
 
         async def run() -> list[str]:
-            assert self._account
+            if self._account is None:
+                self._account = self._open(self._session)
             if self._icloud is None:
                 # Only setup needs the keychain code, so it is not kept in memory otherwise.
                 from findmy.icloud import AsyncFindMyClient
