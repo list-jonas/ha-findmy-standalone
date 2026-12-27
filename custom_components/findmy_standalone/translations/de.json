@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Bei Apple anmelden",
+        "description": "Die Schlüssel deiner Tracker werden aus dem iCloud-Schlüsselbund gelesen. Home Assistant erscheint als Mac in deiner Apple-Geräteliste. Die erste Anmeldung kann eine Minute dauern.",
+        "data": {
+          "username": "Apple ID",
+          "password": "Passwort",
+          "remember_password": "Angemeldet bleiben"
+        },
+        "data_description": {
+          "remember_password": "Speichert das Passwort in Home Assistant, damit sich eine abgelaufene Sitzung selbst erneuert. Sonst musst du dich nach Ablauf neu anmelden."
+        }
+      },
+      "method": {
+        "title": "Bestätigungscode",
+        "data": {
+          "method": "Code senden an"
+        }
+      },
+      "code": {
+        "title": "Bestätigungscode eingeben",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "passcode": {
+        "title": "Tracker entsperren",
+        "description": "Wähle eines deiner Apple-Geräte und gib den Code ein, der dessen Bildschirm entsperrt (beim Mac das Anmeldepasswort). Er wird einmal verwendet und nicht gespeichert. Prüfe ihn vorher: Apple begrenzt Fehlversuche.",
+        "data": {
+          "device": "Gerät",
+          "passcode": "Gerätecode"
+        }
+      },
+      "trackers": {
+        "title": "Tracker auswählen",
+        "data": {
+          "accessories": "Tracker"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Apple hat die Anmeldung abgelehnt: {detail}",
+      "apple_refused": "Apple hat vor der Passwortprüfung abgelehnt, das Passwort ist also wahrscheinlich richtig. Bitte nicht mehrfach versuchen. {detail}",
+      "account_locked": "Diese Apple ID ist gesperrt. Entsperre sie auf iforgot.apple.com.",
+      "icloud_refused": "Die Anmeldung hat funktioniert, aber Apple hat iCloud nicht geöffnet. Melde dich auf icloud.com an und akzeptiere neue Bedingungen. {detail}",
+      "cannot_connect": "Die Anfrage an Apple ist fehlgeschlagen: {detail}",
+      "code_failed": "Der Code wurde nicht akzeptiert: {detail}",
+      "passcode_failed": "Die Schlüssel konnten nicht entsperrt werden. Prüfe Gerät und Code vor dem nächsten Versuch. {detail}",
+      "none_selected": "Wähle mindestens einen Tracker."
+    },
+    "abort": {
+      "already_configured": "Diese Apple ID ist bereits eingerichtet.",
+      "reauth_successful": "Erneut angemeldet.",
+      "reconfigure_successful": "Tracker aktualisiert.",
+      "no_code_method": "Apple hat keinen Weg für einen Bestätigungscode angeboten.",
+      "keychain_failed": "Der iCloud-Schlüsselbund konnte nicht geöffnet werden: {detail}",
+      "no_recovery_device": "Kein Gerät dieser Apple ID kann den iCloud-Schlüsselbund entsperren. Aktiviere ihn auf deinem iPhone oder Mac.",
+      "no_trackers": "Auf dieser Apple ID wurden keine Tracker gefunden."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrage",
+        "description": "Zu häufiges Abfragen kann zur Sperre der Apple ID führen. 30 Minuten sind ein guter Wert.",
+        "data": {
+          "interval": "Intervall"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_seen": {
+        "name": "Zuletzt gesehen"
+      },
+      "battery": {
+        "name": "Batterie",
+        "state": {
+          "full": "Voll",
+          "medium": "Mittel",
+          "low": "Niedrig",
+          "very_low": "Sehr niedrig"
+        }
+      }
+    }
+  }
+}

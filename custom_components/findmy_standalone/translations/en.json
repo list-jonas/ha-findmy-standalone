@@ -1,0 +1,90 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Sign in to Apple",
+        "description": "Your trackers' keys are read from iCloud Keychain. Home Assistant will appear as a Mac in your Apple device list. The first sign-in can take a minute.",
+        "data": {
+          "username": "Apple ID",
+          "password": "Password",
+          "remember_password": "Stay signed in"
+        },
+        "data_description": {
+          "remember_password": "Stores the password in Home Assistant so an expired session renews itself. If off, you have to sign in again when it expires."
+        }
+      },
+      "method": {
+        "title": "Verification code",
+        "data": {
+          "method": "Send the code to"
+        }
+      },
+      "code": {
+        "title": "Enter the verification code",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "passcode": {
+        "title": "Unlock your trackers",
+        "description": "Choose one of your Apple devices and enter the code that unlocks its screen (for a Mac, the login password). It is used once and not stored. Check it first: Apple limits wrong attempts.",
+        "data": {
+          "device": "Device",
+          "passcode": "Screen passcode"
+        }
+      },
+      "trackers": {
+        "title": "Choose trackers",
+        "data": {
+          "accessories": "Trackers"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Apple rejected the sign-in: {detail}",
+      "apple_refused": "Apple refused before checking the password, so it is probably not wrong. Do not keep retrying. {detail}",
+      "account_locked": "This Apple ID is locked. Unlock it at iforgot.apple.com.",
+      "icloud_refused": "The sign-in worked, but Apple did not open iCloud. Sign in at icloud.com and accept any new terms. {detail}",
+      "cannot_connect": "Could not complete the request to Apple: {detail}",
+      "code_failed": "The code was not accepted: {detail}",
+      "passcode_failed": "Could not unlock the keys. Check the device and passcode before trying again. {detail}",
+      "none_selected": "Choose at least one tracker."
+    },
+    "abort": {
+      "already_configured": "This Apple ID is already set up.",
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "Trackers updated.",
+      "no_code_method": "Apple offered no way to send a verification code.",
+      "keychain_failed": "Could not open iCloud Keychain: {detail}",
+      "no_recovery_device": "No device on this Apple ID can unlock iCloud Keychain. Turn on iCloud Keychain on your iPhone or Mac.",
+      "no_trackers": "No trackers were found on this Apple ID."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling",
+        "description": "Polling often can get an Apple ID locked. 30 minutes is a good value.",
+        "data": {
+          "interval": "Interval"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_seen": {
+        "name": "Last seen"
+      },
+      "battery": {
+        "name": "Battery",
+        "state": {
+          "full": "Full",
+          "medium": "Medium",
+          "low": "Low",
+          "very_low": "Very low"
+        }
+      }
+    }
+  }
+}

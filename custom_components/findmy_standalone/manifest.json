@@ -1,0 +1,16 @@
+{
+  "domain": "findmy_standalone",
+  "name": "Find My Standalone",
+  "codeowners": ["@list-jonas"],
+  "config_flow": true,
+  "documentation": "https://github.com/list-jonas/ha-findmy-standalone",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/list-jonas/ha-findmy-standalone/issues",
+  "loggers": ["findmy"],
+  "requirements": [
+    "FindMy@git+https://github.com/parawanderer/FindMy.py.git@37d5ca0b4ab0143e53ca158d61cf6d5e18bd6ba8",
+    "machoadi@git+https://github.com/parawanderer/os-findmy-e.git@595d39810639d750715babc30b063d4ac8f2c437#subdirectory=tools/machoadi"
+  ],
+  "version": "0.1.0"
+}
