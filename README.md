@@ -1,6 +1,17 @@
+<div align="center">
+
+<img src="custom_components/findmy_standalone/brand/icon@2x.png" alt="" width="128">
+
 # Find My Standalone
 
-Shows AirTags and other Find My trackers in Home Assistant. No Mac, add-on or MQTT broker.
+AirTags and other Find My trackers in Home Assistant.<br>
+No Mac, add-on or MQTT broker.
+
+[![Release](https://img.shields.io/github/v/release/list-jonas/ha-findmy-standalone)](https://github.com/list-jonas/ha-findmy-standalone/releases)
+[![HACS custom repository](https://img.shields.io/badge/HACS-Custom-41BDF5)](https://hacs.xyz)
+[![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-blue)](LICENSE)
+
+</div>
 
 Each tracker gets a `device_tracker` with GPS position, a "last seen" time and a battery level.
 
@@ -39,3 +50,7 @@ Apple only serves its own devices, so Home Assistant signs in as an emulated Mac
 uv venv -p 3.14 && uv pip install -r requirements-dev.txt
 .venv/bin/pytest
 ```
+
+## License
+
+[GPL-2.0-only](LICENSE). Bundled code keeps its own license, see [THIRD_PARTY.md](THIRD_PARTY.md).
