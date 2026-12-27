@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import timedelta
@@ -114,7 +115,8 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
         return lost and now - self._tried.get(key, 0.0) < LOST_RETRY
 
     async def _async_update_data(self) -> dict[str, Location]:
-        now = self._last_poll = time.time()
+        previous, now = self._last_poll, time.time()
+        self._last_poll = now
         failure: AppleError | None = None
         try:
             for key, accessory in self.accessories.items():
@@ -132,6 +134,10 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
                 known = self.data.get(key)
                 if location and (known is None or location.timestamp >= known.timestamp):
                     self.data = {**self.data, key: location}
+        except asyncio.CancelledError:
+            # Interrupted by a restart, so the next start should poll again.
+            self._last_poll = previous
+            raise
         finally:
             await self._save()
             self._keep_session()

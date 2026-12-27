@@ -1,5 +1,6 @@
 """Setup, polling and renewal against a fake Apple."""
 
+import asyncio
 import subprocess
 import sys
 import time
@@ -171,6 +172,18 @@ async def test_failed_poll_keeps_location_and_restart_does_not_poll(hass):
         assert len(fake.located) == 2
         assert hass.states.get("device_tracker.keys").attributes["latitude"] == 47.1
         assert item.runtime_data.accessories["A"]["alignment_index"] == 99
+
+
+async def test_interrupted_poll_runs_again(hass):
+    fake, (one, two) = fakes(result=location())
+    with one, two:
+        item = entry()
+        with patch.object(fake, "locate", side_effect=asyncio.CancelledError):
+            await start(hass, item)
+        assert hass.states.get("device_tracker.keys").state == "unknown"
+        await hass.config_entries.async_reload(item.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert hass.states.get("device_tracker.keys").attributes["latitude"] == 47.1
 
 
 async def test_unseen_tracker_backs_off(hass):
