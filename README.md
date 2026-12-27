@@ -6,8 +6,16 @@ Each tracker gets a `device_tracker` with GPS position, a "last seen" time and a
 
 ## Setup
 
-1. Copy `custom_components/findmy_standalone` to `/config/custom_components` (or add this repository to HACS) and restart Home Assistant.
-2. Settings > Devices & services > Add integration > **Find My Standalone**.
+1. Install it with [HACS](https://hacs.xyz), then restart Home Assistant.
+
+   [![Open this repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=list-jonas&repository=ha-findmy-standalone&category=integration)
+
+   Without HACS: copy `custom_components/findmy_standalone` to `/config/custom_components`.
+2. Add the integration.
+
+   [![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=findmy_standalone)
+
+   Or: Settings > Devices & services > Add integration > **Find My Standalone**.
 3. Sign in with your Apple ID, enter the verification code, then the screen passcode of one of your Apple devices.
 
 Trackers are polled every 30 minutes. Change it under Configure; the minimum is 15. Use Reconfigure after pairing a new tracker; it asks for a device passcode, and for your password only if it was not stored.
@@ -20,7 +28,7 @@ Apple only serves its own devices, so Home Assistant signs in as an emulated Mac
 
 ## Good to know
 
-- This is unofficial. Apple has blocked similar tools several times in 2026 and can do so again.
+- This is unofficial and not affiliated with Apple. Apple has blocked similar tools several times in 2026 and can do so again.
 - Repeated sign-ins or frequent polling can get an Apple ID locked. If Apple refuses a sign-in, wait instead of retrying.
 - The Home Assistant configuration, and every backup, contains your trackers' keys and Apple session, plus the password if "Stay signed in" is on. Protect backups accordingly.
 - A tracker nobody has seen for a week is looked for every 6 hours, and only among its most recent 30 days of keys.
