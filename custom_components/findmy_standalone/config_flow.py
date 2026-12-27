@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -60,6 +61,9 @@ def _choices(labels: list[str]) -> SelectSelector:
             mode=SelectSelectorMode.LIST,
         )
     )
+
+
+APPLE_DEVICE = re.compile(r"(iPhone|iPad|iPod|iMac|Mac|Watch)[A-Za-z]*\d+,\d+")
 
 
 class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -226,10 +230,13 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
         """Which trackers to add."""
         if user_input and user_input[CONF_ACCESSORIES]:
             return self._finish([self._found[key] for key in user_input[CONF_ACCESSORIES]])
-        default = list(self._found)
+        # Phones and computers are listed but not ticked; the iCloud integration has those.
+        default = [
+            key for key, item in self._found.items() if not APPLE_DEVICE.match(item["model"] or "")
+        ]
         if existing := self._existing:
             current = {item["identifier"] for item in existing.data[CONF_ACCESSORIES]}
-            default = [key for key in default if key in current]
+            default = [key for key in self._found if key in current]
         selector = SelectSelector(
             SelectSelectorConfig(
                 options=[

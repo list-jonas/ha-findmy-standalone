@@ -211,6 +211,19 @@ async def test_renewed_session_is_stored_without_adding_password(hass):
         assert item.data["session"] == session(None, "t2")
 
 
+async def test_phones_and_computers_start_unticked(hass):
+    items = [accessory("A"), {**accessory("B"), "model": "iPhone18,2"},
+             {**accessory("C"), "model": "MacBookPro18,1"}, {**accessory("D"), "model": None}]
+    fake, (one, two) = fakes(code=False)
+    with one, two, patch.object(fake, "unlock", return_value=items):
+        flow = hass.config_entries.flow
+        r = await flow.async_init(DOMAIN, context={"source": "user"})
+        r = await flow.async_configure(
+            r["flow_id"], {"username": "a@b.c", "password": "pw", "remember_password": True})
+        r = await flow.async_configure(r["flow_id"], {"device": "0", "passcode": "1"})
+        assert r["data_schema"]({}) == {"accessories": ["A", "D"]}
+
+
 async def test_keychain_failure_keeps_the_sign_in(hass):
     fake, (one, two) = fakes(code=False)
     with one, two:
