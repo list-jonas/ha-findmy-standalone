@@ -1,4 +1,4 @@
-- `machine.py` is adapted from [OpenTagViewer](https://github.com/parawanderer/OpenTagViewer) (MIT).
-- [FindMy.py](https://github.com/malmeloo/FindMy.py), parawanderer's fork (MIT), is installed as a dependency.
-- [machoadi](https://github.com/parawanderer/os-findmy-e), from sacca97/os-findmy-e (GPL-2.0-only), is installed as a dependency and runs as a separate process.
+- `machine.py` is adapted from [OpenTagViewer](https://github.com/parawanderer/OpenTagViewer), MIT, Copyright (c) 2025 Shane B.
+- `vendor/findmy` is [parawanderer's fork of FindMy.py](https://github.com/parawanderer/FindMy.py) at `37d5ca0`, MIT, unmodified.
+- `vendor/machoadi` is the engine from [os-findmy-e](https://github.com/parawanderer/os-findmy-e) at `595d398`, GPL-2.0-only, unmodified. It runs as a separate process.
 - Apple's CoreADI library is downloaded from Apple and not part of this repository.

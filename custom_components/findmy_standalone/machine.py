@@ -25,6 +25,8 @@ from findmy.reports.anisette import BaseAnisetteProvider, DeviceIdentity
 from findmy.util.tls import apple_trust_context
 from typing_extensions import override
 
+from .const import VENDOR
+
 logger = logging.getLogger(__name__)
 
 IDENTITY = DeviceIdentity(
@@ -165,7 +167,7 @@ def _sha256(data: bytes) -> str:
 def _engine(command: str, state: Path, library: Path, *extra: str) -> str:
     """Run one `machoadi` command in its own process and return what it printed."""
     args = [command, "--state", str(state), *extra]
-    env = {**os.environ, "COREADI_PATH": str(library)}
+    env = {**os.environ, "COREADI_PATH": str(library), "PYTHONPATH": VENDOR}
     try:
         done = subprocess.run(
             [sys.executable, "-m", "machoadi.mac_anisette", *args],

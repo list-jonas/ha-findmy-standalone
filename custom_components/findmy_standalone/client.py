@@ -11,12 +11,20 @@ import asyncio
 import logging
 import secrets
 import string
+import sys
 import threading
 from collections.abc import Callable, Coroutine
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from .const import VENDOR
+
+# Bundled so that starting Home Assistant needs no downloads. The library imports itself by its
+# absolute name, hence the path entry.
+if VENDOR not in sys.path:
+    sys.path.insert(0, VENDOR)
 
 from findmy import AsyncAppleAccount, FindMyAccessory, LoginState
 from findmy.accessory import RollingKeyPairSource

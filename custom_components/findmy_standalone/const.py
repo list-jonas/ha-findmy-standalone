@@ -1,6 +1,9 @@
 """Constants."""
 
+from pathlib import Path
+
 DOMAIN = "findmy_standalone"
+VENDOR = str(Path(__file__).parent / "vendor")
 
 CONF_ACCESSORIES = "accessories"
 CONF_INTERVAL = "interval"
