@@ -33,6 +33,10 @@
           "passcode": "Gerätecode"
         }
       },
+      "keychain": {
+        "title": "iCloud-Schlüsselbund öffnen",
+        "description": "Du bist weiterhin angemeldet. Mit OK erneut versuchen."
+      },
       "trackers": {
         "title": "Tracker auswählen",
         "data": {
@@ -48,6 +52,7 @@
       "cannot_connect": "Die Anfrage an Apple ist fehlgeschlagen: {detail}",
       "code_failed": "Der Code wurde nicht akzeptiert: {detail}",
       "passcode_failed": "Die Schlüssel konnten nicht entsperrt werden. Prüfe Gerät und Code vor dem nächsten Versuch. {detail}",
+      "keychain_failed": "Der iCloud-Schlüsselbund konnte nicht geöffnet werden: {detail}",
       "none_selected": "Wähle mindestens einen Tracker."
     },
     "abort": {
@@ -55,7 +60,6 @@
       "reauth_successful": "Erneut angemeldet.",
       "reconfigure_successful": "Tracker aktualisiert.",
       "no_code_method": "Apple hat keinen Weg für einen Bestätigungscode angeboten.",
-      "keychain_failed": "Der iCloud-Schlüsselbund konnte nicht geöffnet werden: {detail}",
       "no_recovery_device": "Kein Gerät dieser Apple ID kann den iCloud-Schlüsselbund entsperren. Aktiviere ihn auf deinem iPhone oder Mac.",
       "no_trackers": "Auf dieser Apple ID wurden keine Tracker gefunden."
     }

@@ -211,6 +211,47 @@ async def test_renewed_session_is_stored_without_adding_password(hass):
         assert item.data["session"] == session(None, "t2")
 
 
+async def test_keychain_failure_keeps_the_sign_in(hass):
+    fake, (one, two) = fakes(code=False)
+    with one, two:
+        flow = hass.config_entries.flow
+        with patch.object(fake, "recovery_devices", side_effect=c.AppleError("503")):
+            r = await flow.async_init(DOMAIN, context={"source": "user"})
+            r = await flow.async_configure(
+                r["flow_id"], {"username": "a@b.c", "password": "pw", "remember_password": True})
+            assert (r["step_id"], r["errors"]) == ("keychain", {"base": "keychain_failed"})
+        r = await flow.async_configure(r["flow_id"], {})
+        assert r["step_id"] == "passcode"
+
+
+async def test_cloudkit_accepts_the_emulated_mac(tmp_path):
+    """The real library, up to the point where it would send the request."""
+    udid, host = "00006000-0011223344556677", "0b0e4c1e-5d55-4f0a-9a3c-0123456789ab"
+    machine = {
+        "device_id": udid, "host_uuid": host, "local_user_uuid": "AA", "serial": "0HAFM0000000",
+    }
+    mac = type("Mac", (), {"identity": machine, "headers": lambda self: {
+        "X-Apple-I-MD": "a", "X-Apple-I-MD-M": "b", "X-Apple-I-MD-RINFO": "1",
+        "X-Apple-I-Client-Time": "2026-12-27T00:00:00Z"}})()
+    client = c.AppleClient(None, tmp_path)
+    with patch.object(c.EmulatedMac, "open", return_value=mac):
+        account = client._open(None)
+    from findmy.cloudkit.client import AsyncCloudKitClient
+    from findmy.keychain.cuttlefish import make_cuttlefish_client
+    from findmy.keychain.items import make_securityd_client
+
+    view = c._CloudKitAccount(account, client._cloudkit_uuid)
+    for make in (AsyncCloudKitClient, make_cuttlefish_client, make_securityd_client):
+        cloudkit = make(view)
+        header = cloudkit._build_header()
+        assert header.device_identifier.name == host.upper()
+        assert header.device_hardware_id == host.replace("-", "").upper()
+        assert header.device_serial == machine["serial"]
+        await cloudkit.close()
+    assert account.device_uuid == udid
+    await account.close()
+
+
 def test_cached_keys_match_the_library():
     item = c.FindMyAccessory.from_json(accessory())
     source = c._Source(item)

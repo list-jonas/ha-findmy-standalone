@@ -33,6 +33,10 @@
           "passcode": "Screen passcode"
         }
       },
+      "keychain": {
+        "title": "Open iCloud Keychain",
+        "description": "You are still signed in. Submit to try again."
+      },
       "trackers": {
         "title": "Choose trackers",
         "data": {
@@ -48,6 +52,7 @@
       "cannot_connect": "Could not complete the request to Apple: {detail}",
       "code_failed": "The code was not accepted: {detail}",
       "passcode_failed": "Could not unlock the keys. Check the device and passcode before trying again. {detail}",
+      "keychain_failed": "Could not open iCloud Keychain: {detail}",
       "none_selected": "Choose at least one tracker."
     },
     "abort": {
@@ -55,7 +60,6 @@
       "reauth_successful": "Signed in again.",
       "reconfigure_successful": "Trackers updated.",
       "no_code_method": "Apple offered no way to send a verification code.",
-      "keychain_failed": "Could not open iCloud Keychain: {detail}",
       "no_recovery_device": "No device on this Apple ID can unlock iCloud Keychain. Turn on iCloud Keychain on your iPhone or Mac.",
       "no_trackers": "No trackers were found on this Apple ID."
     }

@@ -227,6 +227,20 @@ class _Source(RollingKeyPairSource):
         }
 
 
+class _CloudKitAccount:
+    """The account under an ID CloudKit can parse. A Mac's own device ID is not a UUID.
+
+    Only for the keychain and CloudKit clients: sign-in must keep sending the real ID.
+    """
+
+    def __init__(self, account: AsyncAppleAccount, device_uuid: str) -> None:
+        self._account = account
+        self.device_uuid = device_uuid
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._account, name)
+
+
 def _new_serial() -> str:
     """The serial Apple shows for Home Assistant in the account's device list."""
     alphabet = string.ascii_uppercase + string.digits
@@ -258,6 +272,7 @@ class AppleClient:
         self._root = root
         self._session = session
         self._account: AsyncAppleAccount | None = None
+        self._cloudkit_uuid = ""
         self._methods: list[Any] = []
         self._method: Any = None
         self._icloud: AsyncFindMyClient | None = None
@@ -276,6 +291,7 @@ class AppleClient:
         self._root.mkdir(parents=True, exist_ok=True)
         self._root.chmod(0o700)
         provider = EmulatedMacAnisetteProvider(EmulatedMac.open(self._root, _new_serial()))
+        self._cloudkit_uuid = provider.cloudkit_device_uuid
         if session and session["ids"] == {"uid": provider.uid, "devid": provider.devid}:
             account = AsyncAppleAccount(
                 provider,
@@ -341,7 +357,9 @@ class AppleClient:
                 # Only setup needs the keychain code, so it is not kept in memory otherwise.
                 from findmy.icloud import AsyncFindMyClient
 
-                self._icloud = await AsyncFindMyClient.open(self._account)
+                self._icloud = await AsyncFindMyClient.open(
+                    _CloudKitAccount(self._account, self._cloudkit_uuid)
+                )
             self._records = (await self._icloud.recovery_options()).recoverable
             return [record.describe() for record in self._records]
 

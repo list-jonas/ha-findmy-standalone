@@ -178,6 +178,12 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._finish(self._get_reauth_entry().data[CONF_ACCESSORIES])
         return await self.async_step_passcode()
 
+    async def async_step_keychain(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Try opening the keychain again."""
+        return await self.async_step_passcode()
+
     async def async_step_passcode(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -188,9 +194,8 @@ class FindMyConfigFlow(ConfigFlow, domain=DOMAIN):
             if not self._devices:
                 self._devices = await self.client.recovery_devices()
         except AppleError as err:
-            return self.async_abort(
-                reason="keychain_failed", description_placeholders={"detail": str(err)}
-            )
+            # Offer another try: starting over would cost another sign-in and code.
+            return self._form("keychain", {}, {"base": "keychain_failed"}, str(err))
         if not self._devices:
             return self.async_abort(reason="no_recovery_device")
         if user_input:
