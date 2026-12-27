@@ -15,7 +15,9 @@ from io import BytesIO
 from pathlib import Path
 from typing import BinaryIO, Literal, TypedDict
 
-from anisette import Anisette, AnisetteHeaders
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    from anisette import Anisette, AnisetteHeaders
 from typing_extensions import NotRequired, Required, override
 
 from findmy import util
@@ -698,6 +700,8 @@ class LocalAnisetteProvider(BaseAnisetteProvider, util.abc.Serializable[LocalAni
             files.append(self._libs_path)
 
         loop = asyncio.get_running_loop()
+        from anisette import Anisette
+
         ani = await loop.run_in_executor(None, Anisette.load, *files)
         is_provisioned = await loop.run_in_executor(None, lambda: ani.is_provisioned)
 

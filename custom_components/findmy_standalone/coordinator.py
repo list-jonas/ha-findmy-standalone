@@ -59,6 +59,7 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
             _LOGGER,
             config_entry=entry,
             name="Find My",
+            always_update=False,
             update_interval=timedelta(minutes=entry.options.get(CONF_INTERVAL, DEFAULT_INTERVAL)),
         )
         self.client = AppleClient(get_worker(hass), machine_path(hass), entry.data[CONF_SESSION])

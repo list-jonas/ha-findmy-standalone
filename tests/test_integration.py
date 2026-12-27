@@ -1,5 +1,7 @@
 """Setup, polling and renewal against a fake Apple."""
 
+import subprocess
+import sys
 import time
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -209,9 +211,30 @@ async def test_renewed_session_is_stored_without_adding_password(hass):
         assert item.data["session"] == session(None, "t2")
 
 
+def test_cached_keys_match_the_library():
+    item = c.FindMyAccessory.from_json(accessory())
+    source = c._Source(item)
+    for ind in (9700, 300, 96, 95, 0):
+        ours, theirs = source.keys_at(ind), item.keys_at(ind)
+        assert ours == theirs
+        assert {(k.key_type, k.private_key_b64) for k in ours} == {
+            (k.key_type, k.private_key_b64) for k in theirs
+        }
+    assert source.keys_at(0) == ours
+
+
+def test_heavy_libraries_stay_unloaded():
+    code = (
+        "import sys; import custom_components.findmy_standalone.client;"
+        "print([m for m in ('unicorn','anisette','bs4','findmy.icloud') if m in sys.modules])"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"
+
+
 def test_key_search_is_bounded():
     old = {**accessory(), "alignment_date": "2024-01-01T00:00:00+00:00"}
-    source = c._BoundedSource(c.FindMyAccessory.from_json(old))
+    source = c._Source(c.FindMyAccessory.from_json(old))
     now = datetime.now(UTC)
     span = source.get_max_index(now) - source.get_min_index(now - timedelta(days=7))
     assert span == c.MAX_KEYS_BACK + c.KEYS_AHEAD

@@ -8,16 +8,19 @@ operation at a time (the SRP library also keeps process-global state).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import secrets
 import string
 import sys
 import threading
+import time
 from collections.abc import Callable, Coroutine
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .const import VENDOR
 
@@ -34,9 +37,13 @@ from findmy.errors import (
     MobileMeDelegateError,
     UnauthorizedError,
 )
-from findmy.icloud import AsyncFindMyClient
+from findmy.keys import KeyPair, KeyPairType
+from findmy.util import crypto
 
 from .machine import EmulatedMac, EmulatedMacAnisetteProvider
+
+if TYPE_CHECKING:
+    from findmy.icloud import AsyncFindMyClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,6 +60,8 @@ KEYS_PER_DAY = 96
 MAX_KEYS_BACK = 30 * KEYS_PER_DAY
 # Second generation AirTags can run ahead of the index computed from their last alignment.
 KEYS_AHEAD = KEYS_PER_DAY
+# Seconds of key derivation between pauses.
+BURST = 0.002
 
 
 class AppleError(Exception):
@@ -108,11 +117,92 @@ class Worker:
         return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(locked(), self._loop))
 
 
-class _BoundedSource(RollingKeyPairSource):
-    """An accessory whose key search is limited to recent keys."""
+class _Key(KeyPair):
+    """A key that remembers its hash and only becomes an EC key again to decrypt a report."""
+
+    def __init__(self, private_key: bytes, key_type: KeyPairType) -> None:
+        self._private = private_key
+        self._key_type = key_type
+        self._name = None
+        self._hashed = KeyPair(private_key).hashed_adv_key_bytes
+
+    @cached_property
+    def _priv_key(self) -> Any:
+        return KeyPair(self._private)._priv_key
+
+    @property
+    def hashed_adv_key_bytes(self) -> bytes:
+        return self._hashed
+
+
+_last_pause = 0.0
+
+
+def _yield() -> None:
+    """Hand Home Assistant the interpreter instead of making it wait for its turn."""
+    global _last_pause
+    if time.perf_counter() - _last_pause > BURST:
+        time.sleep(0.0005)
+        _last_pause = time.perf_counter()
+
+
+class _Chain:
+    """The secrets keys are made from. Each is the hash of the one before it."""
+
+    _INFO = (1).to_bytes(4, "big") + b"update"
+
+    def __init__(self, first: bytes) -> None:
+        self._starts = [first]  # The first secret of every day.
+        self._day = -1
+        self._secrets: list[bytes] = []
+
+    def _walk(self, secret: bytes) -> list[bytes]:
+        sha256, info = hashlib.sha256, self._INFO
+        secrets = [secret]
+        for _ in range(KEYS_PER_DAY):
+            secret = sha256(secret + info).digest()
+            secrets.append(secret)
+        return secrets
+
+    def secret(self, ind: int) -> bytes:
+        """The secret at an index. Walks from the start only the first time."""
+        day, offset = divmod(ind, KEYS_PER_DAY)
+        while len(self._starts) <= day:
+            self._starts.append(self._walk(self._starts[-1])[-1])
+            _yield()
+        if day != self._day:
+            self._day, self._secrets = day, self._walk(self._starts[day])
+        return self._secrets[offset]
+
+
+class _Source(RollingKeyPairSource):
+    """An accessory with a bounded key search that keeps its keys between polls.
+
+    The library derives three keys per 15 minutes on every poll. Two of them only change once
+    a day, and all of them stay the same between polls.
+    """
 
     def __init__(self, accessory: FindMyAccessory) -> None:
-        self._accessory = accessory
+        self.accessory = self._accessory = accessory
+        self._keys: dict[tuple[KeyPairType, int], _Key] = {}
+        self._chains = {
+            KeyPairType.PRIMARY: _Chain(accessory.skn),
+            KeyPairType.SECONDARY: _Chain(accessory.sks),
+        }
+
+    def forget_old_keys(self) -> None:
+        """Drop keys below the range the next poll can search."""
+        oldest = self.get_min_index(datetime.now(UTC) - timedelta(days=8))
+        limits = {KeyPairType.PRIMARY: oldest, KeyPairType.SECONDARY: oldest // KEYS_PER_DAY}
+        self._keys = {k: v for k, v in self._keys.items() if k[1] >= limits[k[0]]}
+
+    def _key(self, kind: KeyPairType, ind: int) -> _Key:
+        if (key := self._keys.get((kind, ind))) is None:
+            sk = self._chains[kind].secret(ind)
+            key = _Key(crypto.derive_ps_key(self._accessory.master_key, sk), kind)
+            self._keys[kind, ind] = key
+            _yield()
+        return key
 
     @property
     def interval(self) -> Any:
@@ -129,7 +219,12 @@ class _BoundedSource(RollingKeyPairSource):
         self._accessory.update_alignment(dt, index)
 
     def keys_at(self, ind: int) -> Any:
-        return self._accessory.keys_at(ind)
+        day = ind // KEYS_PER_DAY
+        return {
+            self._key(KeyPairType.PRIMARY, ind),
+            self._key(KeyPairType.SECONDARY, day + 1),
+            self._key(KeyPairType.SECONDARY, day + 2),
+        }
 
 
 def _new_serial() -> str:
@@ -167,6 +262,7 @@ class AppleClient:
         self._method: Any = None
         self._icloud: AsyncFindMyClient | None = None
         self._records: list[Any] = []
+        self._sources: dict[str, _Source] = {}
 
     async def _run[T](self, func: Callable[[], Coroutine[Any, Any, T]]) -> T:
         try:
@@ -242,6 +338,9 @@ class AppleClient:
         async def run() -> list[str]:
             assert self._account
             if self._icloud is None:
+                # Only setup needs the keychain code, so it is not kept in memory otherwise.
+                from findmy.icloud import AsyncFindMyClient
+
                 self._icloud = await AsyncFindMyClient.open(self._account)
             self._records = (await self._icloud.recovery_options()).recoverable
             return [record.describe() for record in self._records]
@@ -267,8 +366,11 @@ class AppleClient:
                 await self._close()
             if self._account is None:
                 self._account = self._open(self._session)
-            item = FindMyAccessory.from_json(accessory)
-            reports = await self._account.fetch_location_history(_BoundedSource(item))
+            key = accessory["identifier"]
+            if (source := self._sources.get(key)) is None:
+                source = self._sources[key] = _Source(FindMyAccessory.from_json(accessory))
+            reports = await self._account.fetch_location_history(source)
+            source.forget_old_keys()
             if not reports:
                 return None, accessory
             report = max(reports)
@@ -279,7 +381,7 @@ class AppleClient:
                 timestamp=report.timestamp.timestamp(),
                 confidence=report.confidence,
                 status=report.status,
-            ), dict(item.to_json())
+            ), dict(source.accessory.to_json())
 
         return await self._run(run)
 

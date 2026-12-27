@@ -32,6 +32,7 @@ class FindMyTracker(FindMyEntity, TrackerEntity):
     _attr_name = None
     _attr_source_type = SourceType.GPS
     _attr_icon = "mdi:tag"
+    _unrecorded_attributes = frozenset({"last_seen", "confidence"})
 
     @property
     def latitude(self) -> float | None:

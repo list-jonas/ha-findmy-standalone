@@ -23,7 +23,6 @@ from typing import (
     overload,
 )
 
-import bs4
 import srp._pysrp as srp
 from typing_extensions import NotRequired, ParamSpec, override
 
@@ -237,6 +236,8 @@ def _require_login_state(*states: LoginState) -> Callable[[_F], _F]:
 
 
 def _extract_phone_numbers(html: str) -> list[dict]:
+    import bs4
+
     soup = bs4.BeautifulSoup(html, features="html.parser")
     data_elem = soup.find("script", {"class": "boot_args"})
     if not data_elem:

@@ -12,6 +12,7 @@ import hashlib
 import json
 import logging
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -41,6 +42,9 @@ IDENTITY = DeviceIdentity(
 
 WINDOW_SECONDS = 30
 """The OTP changes only at multiples of 30 seconds of Unix time, so one engine run serves a window."""
+
+NICE = ["nice", "-n", "10"] if shutil.which("nice") else []
+"""The engine is a burst of CPU nobody waits for, so it yields to Home Assistant."""
 
 ENGINE_TIMEOUT_SECONDS = 180
 """Provisioning is two round trips to Apple plus emulation; headers alone take a few seconds."""
@@ -170,7 +174,7 @@ def _engine(command: str, state: Path, library: Path, *extra: str) -> str:
     env = {**os.environ, "COREADI_PATH": str(library), "PYTHONPATH": VENDOR}
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "machoadi.mac_anisette", *args],
+            [*NICE, sys.executable, "-m", "machoadi.mac_anisette", *args],
             capture_output=True,
             text=True,
             timeout=ENGINE_TIMEOUT_SECONDS,
@@ -207,13 +211,19 @@ class EmulatedMac:
         mac = cls(root)
         ensure_library(mac.library)
 
-        if not mac.info()["provisioned"]:
+        if not mac.provisioned:
             logger.info("Provisioning the emulated Mac with Apple (no account is involved)")
             _engine("provision", mac.state, mac.library, "--serial", serial)
         return mac
 
-    def info(self) -> dict[str, Any]:
-        return json.loads(_engine("info", self.state, self.library))
+    @property
+    def provisioned(self) -> bool:
+        """Read from its files, as asking the engine costs a whole engine run."""
+        try:
+            stored = any((self.state / "store").glob("adi-*.pb"))
+            return stored and "provisioned_at" in self.identity
+        except FileNotFoundError:
+            return False
 
     @property
     def identity(self) -> dict[str, Any]:
