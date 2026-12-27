@@ -233,6 +233,10 @@ class EmulatedMac:
     def headers(self) -> dict[str, str]:
         return json.loads(_engine("headers", self.state, self.library))
 
+    def sync(self, sim: str) -> None:
+        """Answer Apple's request to resync, without which it refuses every later sign-in."""
+        _engine("sync", self.state, self.library, "--sim", sim)
+
 
 class EmulatedMacAnisetteProvider(BaseAnisetteProvider):
     """Anisette from the emulated Mac, asked once per OTP window."""
@@ -264,6 +268,11 @@ class EmulatedMacAnisetteProvider(BaseAnisetteProvider):
         long as the machine is. CloudKit's identifier is a different field from `X-Mme-Device-Id`.
         """
         return str(uuid.UUID(self._machine["host_uuid"])).upper()
+
+    def sync(self, sim: str) -> None:
+        """Resync the machine and stop using the headers Apple just refused."""
+        self._mac.sync(sim)
+        self._headers = None
 
     def _fetch(self) -> dict[str, str]:
         window = int(time.time()) // WINDOW_SECONDS

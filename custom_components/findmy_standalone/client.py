@@ -54,6 +54,8 @@ APP_HEADERS = {
     "X-Apple-Client-App-Name": "Home Assistant Find My Standalone",
     "X-Apple-I-Client-Bundle-Id": "io.github.list-jonas.ha-findmy-standalone",
 }
+# Apple's answer when it wants the machine to resync before it signs in again.
+RESYNC_HSC, RESYNC_EC = 434, -22421
 
 # A key lasts 15 minutes. Without a cap, a tag unseen for a year means 35,000 keys per poll.
 KEYS_PER_DAY = 96
@@ -69,12 +71,16 @@ class AppleError(Exception):
 
 
 class AuthError(AppleError):
-    """Signing in again is needed. `reason` is a config flow error key."""
+    """Apple did not accept the sign-in. `reason` is a config flow error key.
 
-    def __init__(self, reason: str, detail: str) -> None:
+    `final` means only the user can fix it, rather than Apple refusing for now.
+    """
+
+    def __init__(self, reason: str, detail: str, *, final: bool = True) -> None:
         """Keep the reason."""
         super().__init__(detail)
         self.reason = reason
+        self.final = final
 
 
 @dataclass(frozen=True)
@@ -255,9 +261,11 @@ def translate(err: Exception) -> AppleError:
     if isinstance(err, GrandSlamRefusedError):
         if err.ec == -20209:
             return AuthError("account_locked", detail)
-        return AuthError("apple_refused" if err.before_password else "invalid_auth", detail)
+        if err.before_password:
+            return AuthError("apple_refused", detail, final=False)
+        return AuthError("invalid_auth", detail)
     if isinstance(err, MobileMeDelegateError):
-        return AuthError("icloud_refused", detail)
+        return AuthError("icloud_refused", detail, final=False)
     if isinstance(err, (InvalidCredentialsError, UnauthorizedError)):
         return AuthError("invalid_auth", detail)
     return AppleError(detail)
@@ -318,6 +326,20 @@ class AppleClient:
             return await post(url, **kwargs)
 
         http.post = named_post
+
+        gsa_request = account._gsa_request
+
+        async def synced_request(parameters: dict[str, Any]) -> dict[str, Any]:
+            response = await gsa_request(parameters)
+            status = response.get("Status", {})
+            refused = status.get("hsc") == RESYNC_HSC or status.get("ec") == RESYNC_EC
+            if refused and (sim := status.get("X-Apple-I-MD-DATA")):
+                _LOGGER.info("Apple asked the emulated Mac to resync")
+                provider.sync(sim)
+                response = await gsa_request(parameters)
+            return response
+
+        account._gsa_request = synced_request
         return account
 
     async def login(self, username: str, password: str) -> bool:
@@ -412,6 +434,10 @@ class AppleClient:
         if not keep_password:
             account["password"] = None
         return {"ids": dict(state["ids"]), "account": account, "login": dict(state["login"])}
+
+    def use_session(self, session: dict[str, Any]) -> None:
+        """Start from this one the next time the account has to be reopened."""
+        self._session = session
 
     @property
     def is_open(self) -> bool:

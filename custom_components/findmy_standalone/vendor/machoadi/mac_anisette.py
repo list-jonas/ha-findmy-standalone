@@ -221,13 +221,45 @@ class MacAnisette:
         }
 
 
+    # Added for ha-findmy-standalone, after os-findmy-e's resync.py.
+    def sync(self, sim_b64: str, gsa: GSA | None = None) -> None:
+        """Answer Apple's request to resync this machine (hsc 434)."""
+        self._ensure_initialized()
+        done = self.adi.synchronize(DS_ID, base64.b64decode(sim_b64))
+        if done.ret != 0:
+            raise SystemExit(f"Synchronize failed: {done.ret}")
+        gsa = gsa or GSA(
+            Device(
+                self.identity["device_id"],
+                self.identity["client_info"],
+                self.identity["local_user_uuid"],
+                self.identity.get("serial"),
+            )
+        )
+        gsa.load_urlbag()
+        reply = gsa.sync_machine(
+            base64.b64encode(done.outputs["mid"]).decode(),
+            base64.b64encode(done.outputs["srm"]).decode(),
+            self.identity.get("routing"),
+        )
+        status = reply.get("Status") or {}
+        if status.get("ec") != 0:
+            raise SystemExit(f"Apple refused the resync: {status.get('ec')} {status.get('em')}")
+        if routing := int(reply.get("X-Apple-I-MD-RINFO") or 0):
+            self.adi.set_routing(DS_ID, routing)
+            self.identity["routing"] = routing
+            self._save_identity()
+        self._save_store()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["provision", "headers", "info"])
+    ap.add_argument("command", choices=["provision", "headers", "info", "sync"])
     ap.add_argument("--state", default="/tmp/macadi/macadi", help="state directory")
     ap.add_argument("--out", help="write `headers` output as JSON here instead of stdout")
     ap.add_argument("--log", action="store_true", help="log the synthetic syscalls")
     ap.add_argument("--serial", help="serial to present for a machine provisioned now (ignored once stored)")
+    ap.add_argument("--sim", help="the X-Apple-I-MD-DATA that `sync` answers")
     args = ap.parse_args()
 
 
@@ -237,6 +269,12 @@ def main() -> int:
             print(json.dumps(ani.provision(), indent=2))
         except GSAError as exc:  # pragma: no cover - network path
             print(f"provisioning failed: {exc}", file=sys.stderr)
+            return 1
+    elif args.command == "sync":
+        try:
+            ani.sync(args.sim)
+        except GSAError as exc:
+            print(f"resync failed: {exc}", file=sys.stderr)
             return 1
     elif args.command == "info":
         print(json.dumps({

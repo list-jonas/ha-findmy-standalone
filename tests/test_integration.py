@@ -81,6 +81,9 @@ class FakeClient:
             raise self.error
         return self.result, {**item, "alignment_index": 99}
 
+    def use_session(self, stored):
+        type(self).used = stored
+
     async def close(self):
         pass
 
@@ -217,11 +220,39 @@ async def test_expired_session_asks_once(hass):
 
 
 async def test_renewed_session_is_stored_without_adding_password(hass):
-    _, (one, two) = fakes(result=location(), token="t2")
+    fake, (one, two) = fakes(result=location(), token="t2")
     with one, two:
         item = entry(password=None)
         await start(hass, item)
-        assert item.data["session"] == session(None, "t2")
+        assert item.data["session"] == fake.used == session(None, "t2")
+
+
+async def test_temporary_refusal_does_not_ask_to_sign_in(hass, freezer):
+    fake, (one, two) = fakes(error=c.AuthError("apple_refused", "later", final=False))
+
+    async def after(hours):
+        freezer.tick(timedelta(hours=hours))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    with one, two:
+        item = entry()
+        await start(hass, item)
+        await after(1)
+        assert len(fake.located) == 1  # Not hammering Apple.
+        for _ in range(6):
+            await after(7)
+        assert len(fake.located) == 7
+        assert not hass.config_entries.flow.async_progress()
+
+        fake.error, fake.result = None, location()
+        await after(7)
+        assert item.runtime_data.last_update_success
+        fake.error = c.AuthError("apple_refused", "later", final=False)
+        for _ in range(8):
+            assert not hass.config_entries.flow.async_progress()
+            await after(7)
+        assert len(hass.config_entries.flow.async_progress()) == 1
 
 
 async def test_reconfigure_reuses_the_sign_in(hass):
@@ -277,6 +308,23 @@ async def test_keychain_failure_keeps_the_sign_in(hass):
             assert (r["step_id"], r["errors"]) == ("keychain", {"base": "keychain_failed"})
         r = await flow.async_configure(r["flow_id"], {})
         assert r["step_id"] == "passcode"
+
+
+async def test_resync_is_answered_once(tmp_path):
+    synced = []
+    mac = type("Mac", (), {
+        "identity": {"device_id": "D", "host_uuid": "0" * 32, "local_user_uuid": "A",
+                     "serial": "0HAFM0000000"},
+        "sync": lambda self, sim: synced.append(sim)})()
+    answers = [{"Status": {"hsc": 434, "ec": -22421, "X-Apple-I-MD-DATA": "SIM"}},
+               {"Status": {"ec": 0}}]
+    client = c.AppleClient(None, tmp_path)
+    with (patch.object(c.EmulatedMac, "open", return_value=mac),
+          patch.object(c.AsyncAppleAccount, "_gsa_request", side_effect=answers)):
+        account = client._open(None)
+        assert await account._gsa_request({"o": "init"}) == {"Status": {"ec": 0}}
+    assert synced == ["SIM"]
+    await account.close()
 
 
 async def test_cloudkit_accepts_the_emulated_mac(tmp_path):

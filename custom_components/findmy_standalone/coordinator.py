@@ -23,6 +23,10 @@ _LOGGER = logging.getLogger(__name__)
 # A tag nobody has seen for a week costs a long key search, so it is looked for less often.
 LOST_AFTER = 7 * 86400
 LOST_RETRY = 6 * 3600
+# Apple sometimes refuses a renewal that works later. Try rarely, as attempts can lock the
+# account, and only ask for a new sign-in once it has gone on for two days.
+REFUSED_RETRY = 6 * 3600
+MAX_REFUSALS = 8
 
 type FindMyConfigEntry = ConfigEntry[FindMyCoordinator]
 
@@ -71,11 +75,14 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
         self._storage = _store(hass, entry.entry_id)
         self._tried: dict[str, float] = {}
         self._last_poll = 0.0
+        self._refusals = 0
+        self._paused_until = 0.0
 
     async def async_load(self) -> None:
         """Restore the last locations and key alignments."""
         stored = await self._storage.async_load() or {}
         self._last_poll = stored.get("last_poll", 0.0)
+        self._refusals = stored.get("refusals", 0)
         for key, item in stored.get("trackers", {}).items():
             if not (accessory := self.accessories.get(key)):
                 continue
@@ -97,6 +104,7 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
         await self._storage.async_save(
             {
                 "last_poll": self._last_poll,
+                "refusals": self._refusals,
                 "trackers": {
                     key: {
                         "alignment_date": item.get("alignment_date"),
@@ -116,6 +124,8 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
 
     async def _async_update_data(self) -> dict[str, Location]:
         previous, now = self._last_poll, time.time()
+        if now < self._paused_until:
+            raise UpdateFailed("Apple refused to renew the sign-in; trying again later")
         self._last_poll = now
         failure: AppleError | None = None
         try:
@@ -125,10 +135,16 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
                 try:
                     location, updated = await self.client.locate(accessory)
                 except AuthError as err:
-                    raise ConfigEntryAuthFailed(str(err)) from err
+                    self._refusals += 1
+                    if err.final or self._refusals >= MAX_REFUSALS:
+                        self._refusals = 0
+                        raise ConfigEntryAuthFailed(str(err)) from err
+                    self._paused_until = now + REFUSED_RETRY
+                    raise UpdateFailed(f"Apple refused to renew the sign-in: {err}") from err
                 except AppleError as err:
                     failure = err
                     continue
+                self._refusals = 0
                 self._tried[key] = now
                 self.accessories[key] = updated
                 known = self.data.get(key)
@@ -153,6 +169,7 @@ class FindMyCoordinator(DataUpdateCoordinator[dict[str, Location]]):
         new = self.client.export_session(keep_password=bool(old["account"]["password"]))
         # A failed renewal leaves a signed-out session, which must not replace the stored one.
         if new != old and new["login"]["state"] == old["login"]["state"]:
+            self.client.use_session(new)
             self.hass.config_entries.async_update_entry(
                 self.config_entry, data={**self.config_entry.data, CONF_SESSION: new}
             )
